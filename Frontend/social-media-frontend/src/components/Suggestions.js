@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:5050";
+
 export default function Suggestions() {
   const [allUsers, setAllUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
@@ -9,7 +11,6 @@ export default function Suggestions() {
 
   const fetchUsers = async () => {
     const token = localStorage.getItem("token");
-    
     if (!token) {
       setError("No authentication token found. Please log in.");
       return;
@@ -19,48 +20,28 @@ export default function Suggestions() {
     setError(null);
 
     try {
-      console.log("🔄 Fetching user data...");
-      
-      // Fetch current user
-      const res1 = await fetch("http://localhost:5050/api/users/profile", {
-        headers: { 
-          Authorization: `Bearer ${token}`,  // ✅ Added Bearer prefix
-          'Content-Type': 'application/json'
-        },
+      // ✅ Fetch current user
+      const res1 = await fetch(`${API_BASE}/api/users/profile`, {
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       });
 
-      if (!res1.ok) {
-        throw new Error(`Profile fetch failed: ${res1.status} ${res1.statusText}`);
-      }
+      if (!res1.ok) throw new Error(`Profile fetch failed: ${res1.status}`);
 
       const user = await res1.json();
-      console.log("✅ Current user loaded:", user.username);
-      
       setCurrentUser(user);
       setFollowing(user.following?.map((id) => id.toString()) || []);
 
-      // Fetch all users
-      const res2 = await fetch("http://localhost:5050/api/users/all", {
-        headers: { 
-          Authorization: `Bearer ${token}`,  // ✅ Added Bearer prefix
-          'Content-Type': 'application/json'
-        },
+      // ✅ Fetch all users
+      const res2 = await fetch(`${API_BASE}/api/users/all`, {
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       });
 
-      if (!res2.ok) {
-        throw new Error(`Users fetch failed: ${res2.status} ${res2.statusText}`);
-      }
+      if (!res2.ok) throw new Error(`Users fetch failed: ${res2.status}`);
 
       const users = await res2.json();
-      console.log("✅ All users loaded:", users.length);
-      
       const filteredUsers = users.filter((u) => u._id !== user._id);
       setAllUsers(filteredUsers);
-      
-      console.log("✅ Filtered users:", filteredUsers.length);
-      
     } catch (err) {
-      console.error("❌ Error loading users:", err);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -73,7 +54,6 @@ export default function Suggestions() {
 
   const handleFollow = async (targetId, isFollowing) => {
     const token = localStorage.getItem("token");
-    
     if (!token) {
       alert("❌ Please log in to follow users");
       return;
@@ -81,131 +61,39 @@ export default function Suggestions() {
 
     const endpoint = isFollowing ? "unfollow" : "follow";
     setLoading(true);
-    
+
     try {
-      console.log(`🔄 ${endpoint}ing user ${targetId}...`);
-      
-      const response = await fetch(`http://localhost:5050/api/users/${targetId}/${endpoint}`, {
+      const response = await fetch(`${API_BASE}/api/users/${targetId}/${endpoint}`, {
         method: "POST",
-        headers: { 
-          Authorization: `Bearer ${token}`,  // ✅ Added Bearer prefix
-          'Content-Type': 'application/json'
-        },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       });
 
       const data = await response.json();
-      
+
       if (response.ok) {
-        const action = isFollowing ? "unfollowed" : "followed";
-        console.log(`✅ User ${action} successfully`);
-        await fetchUsers(); // Refresh the data
+        await fetchUsers(); // Refresh data
       } else {
-        console.error("❌ Follow Error:", data.msg || data.error);
         alert("❌ " + (data.msg || data.error || "Failed to follow/unfollow"));
       }
     } catch (err) {
-      console.error("❌ Follow error:", err);
-      alert("❌ Failed to follow/unfollow user: " + err.message);
+      alert("❌ Failed to follow/unfollow: " + err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  // Show loading state
-  if (loading && !currentUser) {
-    return (
-      <div style={{ 
-        maxWidth: "480px", 
-        margin: "auto", 
-        textAlign: "center",
-        padding: "40px"
-      }}>
-        <p>🔄 Loading users...</p>
-      </div>
-    );
-  }
-
-  // Show error state
-  if (error) {
-    return (
-      <div style={{ 
-        maxWidth: "480px", 
-        margin: "auto", 
-        textAlign: "center",
-        padding: "40px"
-      }}>
-        <div style={{
-          backgroundColor: "#ffe6e6",
-          padding: "20px",
-          borderRadius: "10px",
-          border: "1px solid #ff9999"
-        }}>
-          <p style={{ color: "#d00", margin: "0" }}>❌ {error}</p>
-          <button 
-            onClick={fetchUsers}
-            style={{
-              marginTop: "10px",
-              padding: "8px 16px",
-              backgroundColor: "#007bff",
-              color: "white",
-              border: "none",
-              borderRadius: "5px",
-              cursor: "pointer"
-            }}
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // ✅ Render
+  if (loading) return <p style={{ textAlign: "center" }}>Loading suggestions...</p>;
+  if (error) return <p style={{ textAlign: "center", color: "red" }}>{error}</p>;
 
   return (
-    <div style={{ 
-      maxWidth: "480px", 
-      margin: "auto", 
-      fontFamily: "Arial, sans-serif",
-      padding: "20px"
-    }}>
-      <h3 style={{ 
-        textAlign: "center", 
-        marginBottom: "25px",
-        color: "#333",
-        fontSize: "24px"
-      }}>
-        👥 Suggested Users
-      </h3>
+    <div style={{ padding: "30px", maxWidth: "600px", margin: "0 auto" }}>
+      <h2 style={{ marginBottom: "20px", textAlign: "center" }}>👥 People You May Know</h2>
 
-      {/* Current User Info */}
-      {currentUser && (
-        <div style={{
-          backgroundColor: "#f0f8ff",
-          padding: "15px",
-          borderRadius: "10px",
-          marginBottom: "20px",
-          textAlign: "center",
-          border: "1px solid #e0e0e0"
-        }}>
-          <p style={{ margin: "0", fontSize: "14px", color: "#666" }}>
-            <strong>@{currentUser.username}</strong> • 
-            Following: <span style={{color: "#28a745"}}>{currentUser.following?.length || 0}</span> • 
-            Followers: <span style={{color: "#007bff"}}>{currentUser.followers?.length || 0}</span>
-          </p>
-        </div>
-      )}
-
-      {/* Users List */}
       {allUsers.length === 0 ? (
-        <p style={{ 
-          textAlign: "center", 
-          color: "#999",
-          fontSize: "16px",
-          marginTop: "40px"
-        }}>
-          No users found to follow.
-        </p>
+        <p style={{ textAlign: "center", color: "#666" }}>No users to suggest</p>
       ) : (
-        <div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
           {allUsers.map((user) => {
             const isFollowing = following.includes(user._id);
             return (
@@ -215,76 +103,29 @@ export default function Suggestions() {
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  padding: "15px 20px",
-                  marginBottom: "12px",
-                  backgroundColor: "#fff",
-                  border: "1px solid #e0e0e0",
-                  borderRadius: "12px",
-                  boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-                  transition: "transform 0.2s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = "translateY(-2px)";
-                  e.currentTarget.style.boxShadow = "0 4px 8px rgba(0,0,0,0.1)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = "translateY(0)";
-                  e.currentTarget.style.boxShadow = "0 2px 4px rgba(0,0,0,0.05)";
+                  padding: "15px",
+                  borderRadius: "10px",
+                  background: "#fff",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                 }}
               >
-                <div style={{ flex: 1 }}>
-                  <div style={{ 
-                    fontWeight: "bold", 
-                    fontSize: "16px",
-                    color: "#333",
-                    marginBottom: "4px"
-                  }}>
-                    @{user.username}
-                  </div>
-                  <div style={{ 
-                    fontSize: "13px", 
-                    color: "#666",
-                    marginBottom: "4px"
-                  }}>
-                    {user.email}
-                  </div>
-                  <div style={{ 
-                    fontSize: "12px", 
-                    color: "#888"
-                  }}>
-                    {user.bio || "No bio available"} • 
-                    Followers: {user.followers?.length || 0}
-                  </div>
+                <div>
+                  <p style={{ margin: 0, fontWeight: "bold" }}>{user.username}</p>
+                  <p style={{ margin: 0, fontSize: "14px", color: "#666" }}>{user.email}</p>
                 </div>
-                
                 <button
                   onClick={() => handleFollow(user._id, isFollowing)}
-                  disabled={loading}
                   style={{
-                    backgroundColor: isFollowing ? "#dc3545" : "#28a745",
-                    color: "white",
-                    border: "none",
                     padding: "8px 16px",
                     borderRadius: "8px",
-                    cursor: loading ? "not-allowed" : "pointer",
-                    fontSize: "14px",
+                    border: "none",
+                    background: isFollowing ? "#eee" : "linear-gradient(135deg, #4facfe, #00f2fe)",
+                    color: isFollowing ? "#333" : "#fff",
                     fontWeight: "bold",
-                    minWidth: "90px",
-                    transition: "all 0.2s ease",
-                    opacity: loading ? 0.7 : 1
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!loading) {
-                      e.target.style.transform = "scale(1.05)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!loading) {
-                      e.target.style.transform = "scale(1)";
-                    }
+                    cursor: "pointer",
                   }}
                 >
-                  {loading ? "..." : (isFollowing ? "Unfollow" : "Follow")}
+                  {isFollowing ? "Unfollow" : "Follow"}
                 </button>
               </div>
             );

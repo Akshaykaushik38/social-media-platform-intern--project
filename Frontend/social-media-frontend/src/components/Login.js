@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { API_BASE } from "./api"; // ✅ Import API_BASE
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -8,19 +9,18 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    
+
     try {
-      // Add your login logic here
-      const response = await fetch("http://localhost:5050/api/users/login", {
+      const response = await fetch(`${API_BASE}/users/login`, { // ✅ Updated
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ email, password }),
       });
-      
+
       const data = await response.json();
-      
+
       if (response.ok) {
         localStorage.setItem("token", data.token);
         // localStorage.setItem("userId", data.user._id);
